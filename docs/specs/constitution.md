@@ -31,13 +31,15 @@ Este documento contiene las reglas de oro innegociables para el desarrollo de so
     ```typescript
     // ✅ Patrón correcto en este sistema
     void emitCreatedEvent(business, clientName, svcName, date, time, appointmentId)
-    void sendClientBookingConfirmation(sender, 'created', ...)
     ```
 *   **Uso de `ctx.waitUntil()`:** Aplica exclusivamente cuando el handler de la Edge Function recibe el objeto `ctx` (Deno `FetchEvent`) como segundo argumento y se necesita garantizar la ejecución hasta completar antes del garbage collection del isolate. En todos los demás casos, usar el patrón `void`.
 *   **`Promise.all` para operaciones paralelas:** Cuando dos o más operaciones asíncronas independientes deben completarse antes de continuar (ej: verificar cuota de mensajes y cuota de tokens), deben ejecutarse en paralelo con `await Promise.all([...])`.
 
 ## 4. Multi-Tenant y Seguridad Estricta
 *   **Aislamiento de Negocios:** Toda consulta o mutación a la base de datos debe estar blindada obligatoriamente por el parámetro `business_id` y validar la propiedad mediante el filtro `.eq('business_id', businessId)`.
+*   **RPC de negocio con `SECURITY DEFINER`.** Si el rol `authenticated` puede ejecutar la RPC y esta recibe un `business_id`, la primera sentencia ejecutable debe invocar `fn_assert_business_access(p_business_id)` antes de acceder a los datos del negocio.
+*   **Migraciones aplicadas.** Son inmutables. Para un cambio, crea un archivo nuevo con marca de tiempo en `supabase/migrations/`. Al cambiar la firma de una RPC, resuelve explícitamente las firmas obsoletas, porque `CREATE OR REPLACE FUNCTION` con una firma distinta puede dejar la anterior como sobrecarga.
+*   **Tipos de la base de datos.** Mantén `types/database.types.ts` a mano y actualiza solo las columnas, funciones y tipos afectados, porque el archivo contiene definiciones manuales.
 
 ## 5. Patrones de Agentes IA y Pipeline
 *   **Orquestación del Bot:** Toda interacción con el LLM en flujos conversacionales debe estructurarse mediante el pipeline canónico del sistema (`buildWhatsAppPipeline`) y respetar el ciclo ReAct administrado por `runAgentLoop`.

@@ -9,7 +9,7 @@ Todo agente de IA o desarrollador que vaya a tocar código DEBE leer este índic
 
 > **ANTES de generar, modificar o refactorizar una sola línea de código**, el agente DEBE leer, en este orden:
 > 1. `constitution.md` — reglas globales que aplican a TODO el sistema.
-> 2. El `manifest.md` del módulo que vas a tocar (ver la tabla **Mapa de Módulos** + la **Guía de Navegación por Tarea** más abajo).
+> 2. Los `manifest.md` de los módulos afectados y todas las referencias que indique la **Guía de Navegación por Tarea**. Usa el **Mapa de Módulos** para ubicar el manifiesto si la guía no identifica el módulo.
 
 **Reglas del gate (innegociables):**
 
@@ -35,6 +35,7 @@ Todo agente de IA o desarrollador que vaya a tocar código DEBE leer este índic
 | **Arquitectura Global** | [constitution.md](./constitution.md) | 🟢 95% | Todo el repo |
 | **WhatsApp + Agendamiento Bot** | [modulo-whatsapp-citas/manifest.md](./modulo-whatsapp-citas/manifest.md) | 🟢 92% | `supabase/functions/process-whatsapp/` |
 | **Notificaciones** | [modulo-notificaciones/manifest.md](./modulo-notificaciones/manifest.md) | 🟢 90% | `supabase/functions/process-whatsapp/notifications.ts`, `lib/notifications/` |
+| **Retención y Reenganche** | [modulo-retencion/manifest.md](./modulo-retencion/manifest.md) | 🟡 Parcial | `app/api/cron/retention/`, `lib/domain/use-cases/retention/` |
 | **Citas Core (Domain)** | [modulo-citas-core/manifest.md](./modulo-citas-core/manifest.md) | 🟢 90% | `lib/domain/use-cases/` |
 | **Pagos y Suscripciones** | [modulo-pagos/manifest.md](./modulo-pagos/manifest.md) | 🟢 88% | `lib/payments/` |
 | **Autenticación** | [modulo-auth/manifest.md](./modulo-auth/manifest.md) | 🟢 85% | `lib/auth/`, `middleware.ts` |
@@ -44,40 +45,14 @@ Todo agente de IA o desarrollador que vaya a tocar código DEBE leer este índic
 
 ---
 
-## Árbol de Specs
-
-```
-docs/specs/
-├── INDEX.md                          ← Estás aquí
-├── constitution.md                   ← LEER SIEMPRE PRIMERO
-├── modulo-whatsapp-citas/
-│   ├── manifest.md
-│   └── operacion-canonica.md      ← contrato normativo de punta a punta del agente
-├── modulo-notificaciones/
-│   └── manifest.md
-├── modulo-citas-core/
-│   └── manifest.md
-├── modulo-pagos/
-│   └── manifest.md
-├── modulo-auth/
-│   └── manifest.md
-├── modulo-voice-agent/
-│   └── manifest.md
-├── modulo-dashboard/
-│   └── manifest.md
-└── modulo-observability/
-    └── manifest.md
-```
-
----
-
 ## Guía de Navegación por Tarea
 
 | Si vas a tocar... | Lee estas specs |
 |---|---|
-| El agente de WhatsApp (`process-whatsapp/`) | `constitution.md` §3, §5, §6 + `modulo-whatsapp-citas` (+ **`operacion-canonica.md`**) + `modulo-notificaciones` |
+| El agente de WhatsApp (`process-whatsapp/`) | `constitution.md` §3, §5, §6 + `modulo-whatsapp-citas` + [operacion-canonica.md](./modulo-whatsapp-citas/operacion-canonica.md) + `modulo-notificaciones` |
 | Los Use Cases de citas (`lib/domain/`) | `constitution.md` §1, §2 + `modulo-citas-core` |
 | Notificaciones push/realtime | `constitution.md` §3 + `modulo-notificaciones` |
+| Retención o reenganche de clientes | `constitution.md` §4 + [modulo-retencion/manifest.md](./modulo-retencion/manifest.md) |
 | Pagos o suscripciones | `constitution.md` §1 + `modulo-pagos` |
 | Autenticación o middleware | `constitution.md` §4 + `modulo-auth` |
 | El Voice Agent (`voice-worker/`) | `constitution.md` §3 + `modulo-voice-agent` |

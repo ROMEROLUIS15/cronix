@@ -4,23 +4,16 @@ Archivo de instrucciones multi-agente (leído por opencode y clientes compatible
 
 ## 🚦 LEY CERO — Gate SDD (antes de tocar código)
 
-Este repositorio opera bajo **Spec-Driven Development**. **ANTES de generar, modificar o refactorizar una sola línea de código, ejecuta el Protocolo de Arranque de `docs/specs/INDEX.md`:**
-
-1. Leer `docs/specs/INDEX.md` e identificar el módulo a tocar.
-2. Leer `docs/specs/constitution.md` (reglas globales del repo).
-3. Leer el `manifest.md` del módulo correspondiente.
-
-Reglas del gate (innegociables):
-
-- **Sin excepción por "cambio pequeño".** Aplica a cada tarea de código, incluidas correcciones de una línea.
-- **Lo normativo del spec (contratos, invariantes, códigos de error, flujos) manda sobre tu criterio.** Lo descriptivo (nombres de función, rutas, proveedor concreto) se sigue del código real actual.
-- **Si el spec y el código divergen, reporta la divergencia antes de escribir.** No improvises ni elijas en silencio.
-- **Área sin spec o marcada 🔴 → decláralo y pide confirmación** antes de codificar.
-- **Declara qué specs leíste** al inicio de tu respuesta a una tarea de código (ej: `SDD: constitution + modulo-pagos`). Si no puedes nombrarlos, no cumpliste el gate.
+Antes de generar, modificar o refactorizar código, sigue el [Protocolo de Arranque SDD](docs/specs/INDEX.md), incluso para cambios de una línea.
 
 ## Reglas de estilo y arquitectura
 
 Las reglas detalladas de código (capas DDD, tipado estricto, manejo de errores, multi-tenant, testing) viven en `.agent/rules/good-development-practices.md` y también son vinculantes.
+
+- **Paridad Node/Deno.** Al cambiar lógica de IA que existe en ambos runtimes, actualiza las dos copias en `lib/ai/` y `supabase/functions/_shared/` y ejecuta los tests de paridad del módulo. [Guía de paridad](docs/internal/TESTING.md#6-patrones-de-testing).
+- **Tests de componentes.** Ejecuta `npm run test:components` para `__tests__/components/`. La suite de `npm test` excluye ese directorio. [Configuración de componentes](vitest.components.config.ts).
+- **Flujos conversacionales de WhatsApp.** Si cambias su comportamiento, ejecuta `npm run test:evals:agent`. La suite es determinista y simula la base de datos y el LLM.
+- **Pruebas de voz y simuladores.** `npm run check:voice`, Playwright con `--project=voice`, `npm run sim:whatsapp` y `npm run trigger:voice` usan el Supabase configurado y pueden alcanzar un entorno desplegado. Verifica el destino y obtén autorización explícita para el destino, la operación y la credencial o sesión antes de ejecutarlos en remoto. [Entorno y efectos de las pruebas de voz](docs/internal/TESTING.md#contra-qué-corre-y-qué-deja).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

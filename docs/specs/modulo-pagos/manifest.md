@@ -22,6 +22,7 @@ Si mañana se cambia el proveedor, solo se modifica el wrapper. El caller no cam
 
 ### PayPal (`lib/payments/paypal.ts`)
 - Proveedor principal para mercados con tarjeta de crédito internacional
+- El adaptador del servidor usa Live solo con `PAYPAL_ENV=live`. Cualquier otro valor usa Sandbox, independientemente de `NODE_ENV`.
 - Flujo: Crear orden → Capturar pago → Webhook de confirmación
 - Finalización idempotente via RPC: `fn_finalize_paypal_payment(orderId, capturedAmount, days)`
 - El RPC usa `FOR UPDATE` lock para prevenir race conditions en doble captura

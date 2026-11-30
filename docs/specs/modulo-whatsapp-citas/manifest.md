@@ -107,7 +107,7 @@ El pipeline ejecuta los canales en el siguiente orden jerárquico:
 3.  **WhatsApp al Dueño:** Se despacha al número vinculado del dueño vía `whatsapp-service` (plantilla primero, fallback a texto libre en ventana 24h). Nunca rompe el turno; la degradación va a Sentry (ver `modulo-notificaciones` §4).
 4.  **Web Push al PWA del Dueño:** Se envía una notificación push al PWA instalado del dueño vía la edge function `push-notify`. Falla silenciosamente.
 
-**Acuse ÚNICO al cliente (invariante C1).** El cliente recibe **exactamente un** mensaje de resultado: la respuesta conversacional del propio agente (`renderBookingSuccessTemplate`). **No** se envía un segundo mensaje "formal" en paralelo — eso causaba la doble confirmación (defecto D1) y se eliminó (`sendClientBookingConfirmation`/`buildClientWhatsAppMessage` fueron borradas como código muerto). Ver `operacion-canonica.md` invariante C1.
+**Acuse al cliente.** La respuesta conversacional se renderiza con `renderBookingSuccessTemplate`, según el [contrato de confirmación al cliente (C1)](./operacion-canonica.md#5-confirmación-al-cliente-exactamente-una-normativo).
 
 *Garantía de idempotencia:* Cada evento tiene un `eventId` determinista generado por `buildAppointmentEventId()`. Si QStash reintenta el mismo tool call, el pipeline detecta el `event_id` existente en DB y no duplica notificaciones. El pipeline de notificaciones vive en `notifications.ts` (facade) + `notif-channels.ts` + `notif-contracts.ts`.
 
