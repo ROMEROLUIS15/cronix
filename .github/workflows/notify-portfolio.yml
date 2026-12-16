@@ -1,0 +1,23 @@
+name: Notify Portfolio Stats
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: github.repository == 'ROMEROLUIS15/cronix'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Cronix
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Dispatch update to portfolio
+        env:
+          GH_TOKEN: ${{ secrets.PORTFOLIO_PAT }}
+        run: bash scripts/ci/notify-portfolio.sh
