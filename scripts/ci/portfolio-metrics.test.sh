@@ -37,7 +37,6 @@ case "$url" in
     elif [[ "${MODE:-}" == bad-fixture ]]; then printf '[{"id":"x&or=1"}]\n200'
     else printf '[{"id":"11111111-2222-3333-4444-555555555555"}]\n200'; fi ;;
   */rest/v1/appointments\?*) head_reply "${TOTAL_RANGE:-0-999/2143}" ;;
-  */rest/v1/businesses\?*) head_reply "${ACTIVE_RANGE:-0-6/7}" ;;
   *) exit 64 ;;
 esac
 MOCK
@@ -64,15 +63,12 @@ production() { : > "$TRACE"; rm -f "$TRACE.flaked"; bash "$collector" production
 
 # Counts come from Content-Range and the fixture business is excluded.
 output="$(production 2>&1)" || fail "production counts should succeed"
-jq -e '. == {appointments_total: 2143, active_tenants: 7}' <<< "$output" >/dev/null || fail "unexpected counts: $output"
+jq -e '. == {appointments_total: 2143}' <<< "$output" >/dev/null || fail "unexpected counts: $output"
 grep -q 'appointments?select=id&business_id=neq.11111111-2222-3333-4444-555555555555' "$TRACE" || fail "fixture appointments not excluded"
-grep -q 'businesses?select=id,appointments!appointments_business_id_fkey!inner(id)&appointments.created_at=gte.....-..-..T..:..:..Z&id=neq.11111111-' "$TRACE" || fail "fixture tenant not excluded"
-[[ "$(grep -c -- '--head' "$TRACE")" == 2 ]] || fail "counts must use HEAD"
-[[ "$(grep -c 'Prefer: count=exact' "$TRACE")" == 2 ]] || fail "counts must be exact"
+[[ "$(grep -c -- '--head' "$TRACE")" == 1 ]] || fail "the count must use HEAD"
+[[ "$(grep -c 'Prefer: count=exact' "$TRACE")" == 1 ]] || fail "the count must be exact"
+grep -q 'status' "$TRACE" && fail "every status must be counted"
 grep -rq test-service-key "$TRACE" && fail "key reached argv"
-cutoff="$(grep -oE 'created_at=gte\.[0-9TZ:-]+' "$TRACE")"
-age=$(($(date +%s) - $(date -d "${cutoff#*gte.}" +%s)))
-((age >= 30 * 86400 - 5 && age <= 30 * 86400 + 60)) || fail "the active window should be 30 days: $age s"
 echo "PASS: exact counts without the fixture or the key"
 
 grep -q "TEST_SLUG *= *'e2e-test'" "$repo/scripts/setup-e2e-data.ts" || fail "fixture slug drifted"
@@ -98,9 +94,8 @@ MODE=http-500 assert_refused http-500 2 'HTTP 500'
 MODE=http-401 assert_refused http-401 1 'HTTP 401'
 MODE=bad-fixture assert_refused bad-fixture 1
 TOTAL_RANGE='*/0' assert_refused zero-total ""
-ACTIVE_RANGE='*/0' assert_refused zero-active ""
 TOTAL_RANGE='0-999/*' assert_refused unknown-total ""
-ACTIVE_RANGE='garbage' assert_refused malformed-range ""
+TOTAL_RANGE='garbage' assert_refused malformed-range ""
 SUPABASE_SERVICE_ROLE_KEY='' assert_refused missing-key ""
 SUPABASE_URL='http://example.invalid' assert_refused plain-http ""
 
