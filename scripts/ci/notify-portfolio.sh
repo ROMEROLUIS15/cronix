@@ -21,7 +21,7 @@ if ! metrics="$(
   jq -ces '
     select(length == 2 and all(.[]; type == "object")) | add |
     select(
-      keys == ["active_tenants", "appointments_total", "edge_functions",
+      keys == ["appointments_total", "edge_functions",
                "pgtap_asserts", "rls_policies", "rls_tables"] and
       all(.[]; type == "number" and . > 0 and . == floor)
     )

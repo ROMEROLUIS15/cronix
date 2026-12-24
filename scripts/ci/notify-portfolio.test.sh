@@ -10,7 +10,7 @@ export GH_TOKEN="mock-token"
 export GITHUB_STEP_SUMMARY="$scratch/summary"
 local_json="$scratch/local.json" production_json="$scratch/production.json"
 good_local='{"edge_functions":12,"pgtap_asserts":206,"rls_policies":55,"rls_tables":37}'
-good_production='{"appointments_total":2143,"active_tenants":7}'
+good_production='{"appointments_total":2143}'
 printf '%s\n' "$good_local" > "$local_json"
 printf '%s\n' "$good_production" > "$production_json"
 
@@ -64,7 +64,7 @@ base_payload='{
   event_type: "cronix-stats-update",
   client_payload: {
     version: "12.34.56",
-    appointments_total: 2143, active_tenants: 7,
+    appointments_total: 2143,
     rls_policies: 55, rls_tables: 37, pgtap_asserts: 206, edge_functions: 12
   }
 }'
@@ -117,13 +117,13 @@ dry=maybe assert_failure invalid-dry-run "$GH_TOKEN" "" "DRY_RUN must be true or
 
 # Act/assert: A partial or malformed metric set is never sent.
 for bad in \
-  '{"active_tenants":7}' \
-  '{"appointments_total":0,"active_tenants":7}' \
-  '{"appointments_total":"2143","active_tenants":7}' \
-  '{"appointments_total":21.5,"active_tenants":7}' \
-  '{"appointments_total":-1,"active_tenants":7}' \
-  '{"appointments_total":null,"active_tenants":7}' \
-  '{"appointments_total":2143,"active_tenants":7,"client_name":1}' \
+  '{}' \
+  '{"appointments_total":0}' \
+  '{"appointments_total":"2143"}' \
+  '{"appointments_total":21.5}' \
+  '{"appointments_total":-1}' \
+  '{"appointments_total":null}' \
+  '{"appointments_total":2143,"active_tenants":7}' \
   'not json' \
   ''; do
   printf '%s' "$bad" > "$production_json"

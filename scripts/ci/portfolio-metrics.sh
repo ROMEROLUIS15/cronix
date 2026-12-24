@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Measures the public totals sent to the portfolio. Run from the repository root.
 #   local       edge functions, plus pgTAP and RLS counts from the running local database
-#   production  appointment and tenant counts; only counts leave the database
+#   production  appointment count; only the count leaves the database
 # Prints one JSON object, or nothing and a non-zero status.
 set -euo pipefail
 
@@ -102,7 +102,7 @@ count() {
 
 production_metrics() {
   local fail='Could not read production totals.'
-  local body fixture since total active without_business='' without_id=''
+  local body fixture total without_business=''
 
   [[ "${SUPABASE_URL:-}" == https://* && "${SUPABASE_SERVICE_ROLE_KEY:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "$fail"
 
@@ -112,18 +112,13 @@ production_metrics() {
     else error("unexpected") end' <<< "$body" 2>/dev/null)" || die "$fail"
   if [[ -n "$fixture" ]]; then
     [[ "$fixture" =~ ^[0-9a-fA-F-]{36}$ ]] || die "$fail"
-    # Excluded by id: filtering with neq on slug would also drop businesses without one.
+    # Every status counts; only the fixture business is excluded.
     without_business="&business_id=neq.$fixture"
-    without_id="&id=neq.$fixture"
   fi
 
-  since="$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
   total="$(count "appointments?select=id$without_business")" || die "$fail"
-  # The foreign key is named so the embed stays unambiguous; !inner counts each business once.
-  active="$(count "businesses?select=id,appointments!appointments_business_id_fkey!inner(id)&appointments.created_at=gte.$since$without_id")" || die "$fail"
 
-  jq -n --argjson total "$total" --argjson active "$active" \
-    '{appointments_total: $total, active_tenants: $active}'
+  jq -n --argjson total "$total" '{appointments_total: $total}'
 }
 
 case "${1:-}" in
