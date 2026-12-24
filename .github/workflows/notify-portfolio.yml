@@ -1,23 +1,71 @@
 name: Notify Portfolio Stats
 
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the payload without sending it
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   notify:
-    if: github.repository == 'ROMEROLUIS15/cronix'
+    if: >-
+      github.repository == 'ROMEROLUIS15/cronix' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # On the job, so that skipped runs never displace a pending one.
+    concurrency:
+      group: notify-portfolio
+      cancel-in-progress: false
+
     steps:
       - name: Checkout Cronix
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           persist-credentials: false
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
+        with:
+          # Pinned, as in test.yml.
+          version: 3.0.0
+
+      - name: Start ephemeral database (applies migrations + seed.sql)
+        run: supabase db start
+
+      - name: Measure functions, pgTAP and RLS
+        run: bash scripts/ci/portfolio-metrics.sh local > "$RUNNER_TEMP/local-metrics.json"
+
+      - name: Count production totals
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: bash scripts/ci/portfolio-metrics.sh production > "$RUNNER_TEMP/production-metrics.json"
 
       - name: Dispatch update to portfolio
         env:
           GH_TOKEN: ${{ secrets.PORTFOLIO_PAT }}
-        run: bash scripts/ci/notify-portfolio.sh
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: >-
+          bash scripts/ci/notify-portfolio.sh
+          "$RUNNER_TEMP/local-metrics.json" "$RUNNER_TEMP/production-metrics.json"
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop || true
