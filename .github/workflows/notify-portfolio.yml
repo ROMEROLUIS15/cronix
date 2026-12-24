@@ -34,13 +34,13 @@ jobs:
 
     steps:
       - name: Checkout Cronix
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: main
           persist-credentials: false
 
       - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           # Pinned, as in test.yml.
           version: 3.0.0

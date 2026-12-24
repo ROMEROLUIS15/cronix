@@ -36,7 +36,8 @@ Ningún otro workflow ejecutaba las pruebas pgTAP. Este las ejecuta sobre una ba
 - `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` se exponen únicamente al paso que cuenta en producción. Los totales se obtienen con peticiones `HEAD` a PostgREST con `Prefer: count=exact`, leyendo `Content-Range`; el único dato de fila que se lee es el identificador del negocio fixture. La clave no aparece en los argumentos, en los registros ni en archivos.
 - `PORTFOLIO_PAT` se expone como `GH_TOKEN` únicamente en el paso de despacho.
 - Si falta cualquier total, no es un entero o es cero, el trabajo falla sin enviar nada. Las lecturas de producción se reintentan una vez ante un error de red o un 5xx; el despacho no se reintenta.
-- Los errores se registran con mensajes fijos, sin imprimir respuestas remotas.
+- Los errores de lectura registran solo la tabla y el código HTTP (o el de `curl`), sin imprimir respuestas remotas.
+- Las acciones externas están fijadas por SHA, porque el trabajo maneja la clave de producción.
 
 ## Verificación y activación
 

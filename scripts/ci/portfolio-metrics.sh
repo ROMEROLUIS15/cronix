@@ -57,11 +57,13 @@ local_metrics() {
 }
 
 # GET or HEAD against PostgREST. The key travels through stdin, never through argv.
-# Retries once on a network error or a 5xx; response bodies are never printed on failure.
+# Retries once, after a pause, on a network error or a 5xx. A failure reports only the
+# table and the HTTP status (or curl exit code), never a response body.
 request() {
-  local path="$1" attempt output status
+  local path="$1" attempt output status reason=''
   shift
   for attempt in 1 2; do
+    [[ "$attempt" == 1 ]] || sleep 5
     if output="$(
       printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' \
         "$SUPABASE_SERVICE_ROLE_KEY" "$SUPABASE_SERVICE_ROLE_KEY" |
@@ -74,11 +76,17 @@ request() {
           printf '%s' "${output%$'\n'*}"
           return 0
           ;;
-        5??) ;;
-        *) return 1 ;;
+        5??) reason="HTTP $status" ;;
+        *)
+          reason="HTTP $status"
+          break
+          ;;
       esac
+    else
+      reason="curl exit $?"
     fi
   done
+  echo "Request to ${path%%\?*} failed: $reason." >&2
   return 1
 }
 

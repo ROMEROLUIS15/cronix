@@ -47,6 +47,7 @@ cat > "$scratch/bin/supabase" <<'MOCK'
 printf 'Files=6, Tests=%s,  0 wallclock secs\nResult: %s\n' "${TESTS:-206}" "${RESULT:-PASS}"
 exit "${TEST_EXIT:-0}"
 MOCK
+printf '#!/usr/bin/env bash\necho "sleep $*" >> "$TRACE.sleep"\n' > "$scratch/bin/sleep"
 cat > "$scratch/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 [[ "$1 $2 $3" == "exec supabase_db_cronix psql" ]] || exit 64
@@ -69,6 +70,9 @@ grep -q 'businesses?select=id,appointments!appointments_business_id_fkey!inner(i
 [[ "$(grep -c -- '--head' "$TRACE")" == 2 ]] || fail "counts must use HEAD"
 [[ "$(grep -c 'Prefer: count=exact' "$TRACE")" == 2 ]] || fail "counts must be exact"
 grep -rq test-service-key "$TRACE" && fail "key reached argv"
+cutoff="$(grep -oE 'created_at=gte\.[0-9TZ:-]+' "$TRACE")"
+age=$(($(date +%s) - $(date -d "${cutoff#*gte.}" +%s)))
+((age >= 30 * 86400 - 5 && age <= 30 * 86400 + 60)) || fail "the active window should be 30 days: $age s"
 echo "PASS: exact counts without the fixture or the key"
 
 grep -q "TEST_SLUG *= *'e2e-test'" "$repo/scripts/setup-e2e-data.ts" || fail "fixture slug drifted"
@@ -79,18 +83,19 @@ grep -q 'neq' "$TRACE" && fail "no fixture means no exclusion"
 echo "PASS: absent fixture"
 
 MODE=flaky production >/dev/null 2>&1 || fail "one network error should be retried"
+[[ "$(cat "$TRACE.sleep")" == "sleep 5" ]] || fail "the retry should wait"
 echo "PASS: one retry"
 
 assert_refused() {
-  local name="$1" requests="$2" output
+  local name="$1" requests="$2" reason="${3:-}" output
   if output="$(production 2>&1)"; then fail "$name should fail"; fi
-  [[ "$output" == "Could not read production totals." ]] || fail "$name should report only a fixed error: $output"
+  [[ "$output" == "${reason:+Request to businesses failed: $reason.$'\n'}Could not read production totals." ]] || fail "$name should report only a fixed error: $output"
   [[ -z "$requests" || "$(wc -l < "$TRACE")" == "$requests" ]] || fail "$name made unexpected requests"
   printf 'PASS: %s refused\n' "$name"
 }
-MODE=network assert_refused network 2
-MODE=http-500 assert_refused http-500 2
-MODE=http-401 assert_refused http-401 1
+MODE=network assert_refused network 2 'curl exit 7'
+MODE=http-500 assert_refused http-500 2 'HTTP 500'
+MODE=http-401 assert_refused http-401 1 'HTTP 401'
 MODE=bad-fixture assert_refused bad-fixture 1
 TOTAL_RANGE='*/0' assert_refused zero-total ""
 ACTIVE_RANGE='*/0' assert_refused zero-active ""
