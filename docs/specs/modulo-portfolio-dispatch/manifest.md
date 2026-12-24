@@ -1,16 +1,45 @@
-# Despacho de actualizaciones de Cronix al portafolio
+# Despacho de métricas de Cronix al portafolio
 
-El workflow `.github/workflows/notify-portfolio.yml` notifica al portafolio después de un push a la rama confiable `main` de `ROMEROLUIS15/cronix` (no en forks). El portafolio sigue siendo dueño del cálculo y la publicación de sus estadísticas.
+El workflow `.github/workflows/notify-portfolio.yml` mide los totales de Cronix y los envía al portafolio. El portafolio sigue siendo dueño de la publicación de sus estadísticas.
+
+## Cuándo se ejecuta
+
+Solo en `ROMEROLUIS15/cronix` (no en forks) y siempre sobre la rama `main`:
+
+- al completarse con éxito el workflow `Tests` de un push a `main`;
+- una vez al día (`schedule`);
+- manualmente (`workflow_dispatch`), con la entrada `dry_run`, activada por defecto: imprime el envío en el resumen del paso y no envía nada.
+
+## Qué se exporta
+
+Evento `cronix-stats-update` hacia `ROMEROLUIS15/portafolio-luis-romero`. Todos los totales son enteros mayores que cero.
+
+| Campo | Origen | Definición |
+| --- | --- | --- |
+| `version` | `cronix-stats.json` de `main` del portafolio | Versión pública vigente, reutilizada sin cambios (tres componentes numéricos, máximo 32 caracteres). |
+| `appointments_total` | Base de producción | Todas las citas, en cualquier estado (incluidas cerradas y canceladas), salvo las del negocio fixture de E2E (slug `e2e-test`). |
+| `active_tenants` | Base de producción | Negocios, salvo el fixture, con al menos una cita creada en los últimos 30 días. |
+| `rls_policies` | Base local efímera | Filas de `pg_policies` del esquema `public`. |
+| `rls_tables` | Base local efímera | Tablas ordinarias o particionadas de `public` con `relrowsecurity`. |
+| `pgtap_asserts` | `supabase test db` sobre la base efímera | Aserciones pgTAP aprobadas. |
+| `edge_functions` | Repositorio | Directorios de `supabase/functions` con `index.ts`, sin los que empiezan por `_`. |
+
+Solo cuando la ejecución proviene de `Tests` se añaden `last_commit_msg` (texto fijo `Cronix update`) y `commit_type` (valor fijo `chore`). El total de pruebas unitarias no se envía: el portafolio lo lee de la evidencia de CI de este repositorio. No se exportan nombres, identificadores, mensajes de commit, código, datos de clientes ni credenciales.
+
+## Ejecución de pgTAP
+
+Ningún otro workflow ejecutaba las pruebas pgTAP. Este las ejecuta sobre una base creada desde las migraciones y `seed.sql`; con ello la afirmación del portafolio de que corren en CI pasa a ser cierta. El trabajo falla si alguna aserción falla, si la cantidad aprobada difiere de la suma de los `plan(n)` o si alguna prueba usa `skip` o `todo`.
 
 ## Contrato e invariantes
 
-- El único destino es `ROMEROLUIS15/portafolio-luis-romero` en GitHub. El workflow declara `contents: read`, desactiva la persistencia de credenciales del checkout y expone `PORTFOLIO_PAT` como `GH_TOKEN` únicamente en el paso de despacho.
-- Antes de enviar, el emisor lee `cronix-stats.json` de la rama `main` del portafolio y reutiliza su versión pública sin modificarla. Acepta únicamente versiones de lanzamiento con tres componentes numéricos separados por puntos y una longitud máxima de 32 caracteres. Para esta integración se acordó conservar la versión pública sin exponer la interna del paquete, a cambio de una petición adicional.
-- El evento `cronix-stats-update` solo incluye `version`, `last_commit_msg` con el texto fijo `Cronix update` y `commit_type` con el valor fijo `chore`. No exporta métricas, mensajes ni identificadores de commits, código, datos de clientes ni credenciales.
-- Si falta el token, falla la lectura o la versión es inválida, el paso falla sin enviar el evento. Un error de despacho hace fallar el paso sin reintento automático. Los fallos se registran con mensajes fijos, sin imprimir respuestas remotas ni diagnósticos sin filtrar.
+- El workflow declara `contents: read` y desactiva la persistencia de credenciales del checkout.
+- `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` se exponen únicamente al paso que cuenta en producción. Los totales se obtienen con peticiones `HEAD` a PostgREST con `Prefer: count=exact`, leyendo `Content-Range`; el único dato de fila que se lee es el identificador del negocio fixture. La clave no aparece en los argumentos, en los registros ni en archivos.
+- `PORTFOLIO_PAT` se expone como `GH_TOKEN` únicamente en el paso de despacho.
+- Si falta cualquier total, no es un entero o es cero, el trabajo falla sin enviar nada. Las lecturas de producción se reintentan una vez ante un error de red o un 5xx; el despacho no se reintenta.
+- Los errores se registran con mensajes fijos, sin imprimir respuestas remotas.
 
 ## Verificación y activación
 
-- Ejecutar localmente `bash scripts/ci/notify-portfolio.test.sh`, que sustituye `gh` por un doble y no realiza llamadas a GitHub.
-- Integrar primero el receptor del portafolio y luego habilitar el emisor mediante la integración del workflow en `main` de Cronix. No despachar eventos durante el desarrollo ni la revisión.
+- Ejecutar localmente `bash scripts/ci/notify-portfolio.test.sh` y `bash scripts/ci/portfolio-metrics.test.sh`, que usan dobles y no realizan llamadas remotas.
+- Integrar primero el receptor del portafolio y después este workflow en `main` de Cronix. La primera ejecución recomendada es manual con `dry_run` activado.
 - El archivo `notify-portfolio.yml` en la raíz del repositorio es un borrador inactivo, no un workflow registrado en GitHub Actions.
